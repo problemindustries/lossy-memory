@@ -4,7 +4,7 @@
 
 [Lossy Memory](https://lossy.problem-industries.com/) is a free generative typography tool by [Problem Industries](https://problem-industries.com/). Type something, change the seed and export your lettering as PNG, SVG or an animated GIF. The models run in the browser.
 
-The public app counts pageviews in Problem Industries' self-hosted Umami instance. It sends a fixed website ID, hostname, path and title once per page load. Text, artwork, settings, exports, referrers and URL parameters stay out of analytics. The app respects Do Not Track and Global Privacy Control. Local copies and the standalone HTML file send no analytics.
+The public app counts pageviews in Problem Industries' self-hosted Umami instance. It sends a fixed website ID, hostname, path and title once per page load. The reporting path `/lossy-memory/` distinguishes the app from the main site's homepage (`/`) and article (`/projects/lossy-memory/`). Text, artwork, settings, exports, referrers and URL parameters stay out of analytics. The app respects Do Not Track and Global Privacy Control. Local copies and the standalone HTML file send no analytics.
 
 ## Run locally
 

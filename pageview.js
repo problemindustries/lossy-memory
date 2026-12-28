@@ -19,7 +19,8 @@
       payload: {
         website: '70448ccf-c077-416f-a161-d89bd11c626b',
         hostname: 'lossy.problem-industries.com',
-        url: '/',
+        // The shared Umami activity feed shows only the path, even across hosts.
+        url: '/lossy-memory/',
         title: 'Lossy Memory | Problem Industries'
       }
     })

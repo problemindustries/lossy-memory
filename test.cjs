@@ -28,10 +28,13 @@ assert.deepEqual(JSON.parse(options.body), {
   payload: {
     website: '70448ccf-c077-416f-a161-d89bd11c626b',
     hostname: 'lossy.problem-industries.com',
-    url: '/',
+    url: '/lossy-memory/',
     title: 'Lossy Memory | Problem Industries'
   }
 });
+pageview(new URL(site + '/index.html?seed=123#private'), {}, collect);
+assert.equal(requests.length, 2);
+assert.equal(requests[1].options.body, options.body);
 console.log('Pageview payload, production origin and privacy opt-outs passed.');
 
 const code = ['model.js','engine.js'].map(name=>readFileSync(join(__dirname,name),'utf8')).join('\n');
