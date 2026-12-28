@@ -1,5 +1,7 @@
 # Lossy Memory
 
+![Lossy Memory in grainy red lettering on an off-white background](lossy-memory.png)
+
 [Lossy Memory](https://lossy.problem-industries.com/) is a free generative typography tool by [Problem Industries](https://problem-industries.com/). Type something, change the seed and export your lettering as PNG, SVG or an animated GIF. The models run in the browser. The app does not upload text or artwork, use analytics, or call external APIs.
 
 ## Run locally
