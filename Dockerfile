@@ -1,4 +1,4 @@
-FROM nginxinc/nginx-unprivileged:stable-alpine
+FROM nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY index.html style.css mark.svg model.js sans.js datasets.js engine.js formats.js studio.js LICENSE /site/
 COPY fonts/InterVariable.woff2 fonts/Redaction-Regular.woff2 fonts/Inter-OFL.txt fonts/Redaction-OFL.txt /site/fonts/

@@ -27,7 +27,10 @@ jobs:
           docker run -d --name test-site --read-only --tmpfs /tmp -p 127.0.0.1:18080:8080 "$image"
           trap 'docker rm -f test-site >/dev/null' EXIT
           base=http://127.0.0.1:18080
-          curl --retry 5 --retry-connrefused -fsS "$base/health"
+          if ! curl --retry 8 --retry-all-errors --retry-delay 1 -fsS "$base/health"; then
+            docker logs test-site
+            exit 1
+          fi
           for file in index.html style.css mark.svg *.js fonts/* LICENSE; do
             curl -fsS "$base/$file" | cmp - "$file"
           done
