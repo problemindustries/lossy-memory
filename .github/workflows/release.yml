@@ -1,0 +1,41 @@
+name: Build release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Test studio and build static image
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          node --check studio.js
+          node test.cjs
+          python3 bundle.py
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_REF_NAME"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" .
+          docker run -d --name test-site --read-only --tmpfs /tmp -p 127.0.0.1:18080:8080 "$image"
+          trap 'docker rm -f test-site >/dev/null' EXIT
+          base=http://127.0.0.1:18080
+          curl --retry 5 --retry-connrefused -fsS "$base/health"
+          for file in index.html style.css mark.svg *.js fonts/* LICENSE; do
+            curl -fsS "$base/$file" | cmp - "$file"
+          done
+          for file in .env .git/config Dockerfile training/hand.py admin; do
+            test "$(curl -s -o /dev/null -w '%{http_code}' "$base/$file")" = 404
+          done
+      - name: Publish versioned image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"

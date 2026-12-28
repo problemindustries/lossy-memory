@@ -1,0 +1,12 @@
+.DS_Store
+__pycache__/
+*.pyc
+.env
+Lossy Memory.html
+*.env
+.env.*
+*.pem
+*.key
+.data/
+.venv/
+node_modules/

@@ -1,0 +1,4 @@
+name = "lossy-memory"
+type = "tool"
+domains = ["lossy.problem-industries.com"]
+canonical = "lossy.problem-industries.com"
