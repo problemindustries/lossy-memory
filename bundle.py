@@ -4,6 +4,7 @@ from base64 import b64encode
 
 root = Path(__file__).parent
 page = (root / 'index.html').read_text()
+page = page.replace('  <script defer src="pageview.js"></script>\n', '')
 style = (root / 'style.css').read_text()
 for font in (root / 'fonts').glob('*.woff2'):
     data = b64encode(font.read_bytes()).decode()

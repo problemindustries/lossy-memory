@@ -2,6 +2,38 @@
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const assert = require('node:assert/strict');
+
+// The public pageview must stay independent of user input and URL contents.
+const pageview = new Function('location', 'navigator', 'fetch',
+  readFileSync(join(__dirname, 'pageview.js'), 'utf8'));
+const requests = [];
+const collect = async (url, options) => requests.push({url, options});
+const site = 'https://lossy.problem-industries.com';
+for (const url of ['file:///index.html', 'http://localhost:8096/', 'https://preview.example.org/',
+                   site + '/?preview=1', site + '/health']) {
+  pageview(new URL(url), {}, collect);
+}
+pageview(new URL(site), {doNotTrack: '1'}, collect);
+pageview(new URL(site), {globalPrivacyControl: true}, collect);
+assert.equal(requests.length, 0);
+pageview(new URL(site + '/?text=private#artwork'), {}, collect);
+assert.equal(requests.length, 1);
+const [{url, options}] = requests;
+assert.equal(url, 'https://wa.pi-web-system.online/api/send');
+assert.equal(options.method, 'POST');
+assert.equal(options.credentials, 'omit');
+assert.equal(options.referrerPolicy, 'no-referrer');
+assert.deepEqual(JSON.parse(options.body), {
+  type: 'event',
+  payload: {
+    website: '70448ccf-c077-416f-a161-d89bd11c626b',
+    hostname: 'lossy.problem-industries.com',
+    url: '/',
+    title: 'Lossy Memory | Problem Industries'
+  }
+});
+console.log('Pageview payload, production origin and privacy opt-outs passed.');
+
 const code = ['model.js','engine.js'].map(name=>readFileSync(join(__dirname,name),'utf8')).join('\n');
 const { engine, keys } = new Function(code+'\nreturn {engine:createEngine(handwriting), keys:Object.keys(handwriting.classes)}')();
 const {generate, raster, steps, guesses} = engine;
