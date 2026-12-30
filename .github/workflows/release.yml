@@ -34,7 +34,7 @@ jobs:
             docker logs test-site
             exit 1
           fi
-          for file in index.html style.css mark.svg *.js fonts/* developers/* LICENSE; do
+          for file in index.html style.css mark.svg lossy-memory-social.png robots.txt sitemap.xml *.js fonts/* developers/* LICENSE; do
             curl -fsS "$base/$file" | cmp - "$file"
           done
           for file in dist/lossy-memory.js dist/v*/lossy-memory.js dist/v*/models/*.json; do
