@@ -10,3 +10,4 @@ Lossy Memory.html
 .data/
 .venv/
 node_modules/
+dist/

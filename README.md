@@ -6,6 +6,24 @@
 
 The public app counts pageviews in Problem Industries' self-hosted Umami instance. It sends a fixed website ID, hostname, path and title once per page load. The reporting path `/lossy-memory/` distinguishes the app from the main site's homepage (`/`) and article (`/projects/lossy-memory/`). Text, artwork, settings, exports, referrers and URL parameters stay out of analytics. The app respects Do Not Track and Global Privacy Control. Local copies and the standalone HTML file send no analytics.
 
+## Embed in a website
+
+[Try the browser library and copy the HTML](https://lossy.problem-industries.com/developers/). The studio and the library share the same renderer. No API key, analytics or text uploads. A model downloads on first use and stays in memory for the page.
+
+```html
+<script src="https://lossy.problem-industries.com/lossy-memory.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<canvas id="title" width="1440" height="440" role="img" aria-label="HOUSE MUSIC"></canvas>
+<script>
+  LossyMemory.render('#title', {
+    text: 'HOUSE MUSIC', model: 'original', texture: 'grain', color: '#121212', seed: 1842
+  })
+</script>
+```
+
+The standard script follows new releases on reload. Use [the v1.1.0 script](https://lossy.problem-industries.com/v1.1.0/lossy-memory.js) to keep a fixed version. Both fetch matching model files from the script's origin. If your site uses a content security policy, allow that origin for scripts and connections and put the render call in an approved script.
+
+Pass a canvas or selector. Await the returned promise before using the canvas as a transparent layer or saving it. The optional `background` and `color` take six-digit hex values. Use `LossyMemory.models` for model IDs and `LossyMemory.preload('mixed')` to warm up a model. See [model credits and licenses](#license-and-credits).
+
 ## Run locally
 
 Open `index.html` directly or run `python3 bundle.py` to create the standalone **Lossy Memory.html**. Run `python3 preview.py` to serve the bundle at http://127.0.0.1:8096/. The bundle contains the whole studio, including eight trained models and training previews. No server, network connection or API key is needed.
@@ -79,9 +97,13 @@ At maximum compression, only the coarsest frequencies of the average shape remai
 1. For Original, the source drawings in `training/hand.py` define centerlines. The trainer samples 384 variations per class with changes to width, slant, scale and local curvature. For the sans models, the trainer aligns capital heights and baselines before applying small transformations. Each 24 × 32 image becomes 192 low-frequency discrete cosine coefficients.
 2. Each class gets a Gaussian density with a learned mean, 12 principal directions and a shared residual variance. The same density defines both a sampler and a Bayesian classifier with uniform class priors. Quantized model parameters live in `model.js`, `sans.js` and `datasets.js` alongside a preview of the first six training images for each class. The scripts recreate the samples in memory with NumPy seed 719 for Original and seeds 2310–2313 for the sans models.
 3. Starting with seeded Gaussian noise, `engine.js` transports each component from noise to its target distribution over 24 steps. At five intermediate steps it also moves up the gradient of the target class’s log posterior against the other active classes. The sampler uses the requested label throughout. This is guided synthesis, not a unique inverse of a classifier.
-4. `studio.js` adjusts variation, reconstructs the field with an inverse cosine transform and applies ink and texture. The inspector compares the field’s coefficients under all classes at the current noise level. Its percentages are internal model probabilities. They do not measure human legibility or real-world handwriting accuracy.
+4. `renderer.js` adjusts variation, reconstructs the field with an inverse cosine transform and applies ink and texture. The inspector compares the field’s coefficients under all classes at the current noise level. Its percentages are internal model probabilities. They do not measure human legibility or real-world handwriting accuracy.
+
+Supplemental characters use a separate classifier per model, fitted to 384 variants per character of original drawings in `training/train_symbols.py`. They are independent of the external datasets. Keeping the two classifiers separate preserves the existing seeded artwork. The inspector compares a supplemental character with the other characters in that group.
 
 ## Editing the project
+
+Run `node build-library.cjs` and `node library-test.cjs` to build and check the browser library. The release workflow passes the release tag and `--history` to include earlier pinned versions from Git. The Docker image expects these files under `dist/`. To refit only the extra characters, run `python3 training/train_symbols.py` with NumPy and Pillow installed.
 
 Run `node test.cjs` to check seed behavior and sample all classes. After edits, run `python3 bundle.py` to regenerate the portable HTML file.
 

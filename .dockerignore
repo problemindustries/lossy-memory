@@ -12,3 +12,7 @@
 !fonts/
 !LICENSE
 !nginx.conf
+!symbols.js
+!renderer.js
+!developers/
+!dist/

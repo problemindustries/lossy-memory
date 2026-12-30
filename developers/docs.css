@@ -1,0 +1,26 @@
+.brand {font:32px/1 Redaction,serif;letter-spacing:-.045em;text-decoration:none}
+main {display:block;max-width:920px;margin:0 auto;padding:clamp(28px,5vw,68px) var(--pad) 36px}
+h1 {font-size:clamp(36px,5vw,54px)}
+h2 {font-size:32px;margin:40px 0 12px}
+p {font-size:16px;max-width:70ch;line-height:1.55}
+canvas {display:block;width:100%;height:auto;margin:26px 0 16px;background:#f4f2ed}
+.controls {display:grid;grid-template-columns:2fr 1fr 1fr auto;align-items:end;gap:12px}
+.controls label {min-width:0;font-size:13px;font-weight:500}
+.controls input,select {display:block;width:100%;margin-top:7px;height:42px;border:1px solid var(--line);background:white;color:var(--ink);font:400 15px Inter,sans-serif;padding:0 10px;border-radius:0}
+.row {margin:38px 0 12px}
+.row h2 {margin:0}
+#copyCode {text-decoration:underline;text-underline-offset:3px}
+pre {padding:20px;margin:0 0 16px;background:#f4f2ed;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+code,dt {font:14px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
+.pin {display:flex;align-items:center;gap:6px;cursor:pointer}
+dl {display:grid;grid-template-columns:30% 1fr}
+dt,dd {border-top:1px solid var(--line);margin:0;padding:12px 10px 12px 0;line-height:1.5}
+footer {margin-top:40px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:18px}
+@media(max-width:620px) {
+  .controls {grid-template-columns:1fr 1fr}
+  .brand {font-size:24px}
+  dl {display:block}
+  dd {border:0;padding-top:0}
+  dt {padding-bottom:4px}
+  pre {padding:12px}
+}

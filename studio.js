@@ -20,6 +20,9 @@ const descriptions = {
   uci:'This model combines scanned and rendered glyphs. Each font file contributes up to four examples of each kind per character.'
 };
 function trainingInfo(c) {
+  const symbols=symbolModels[modelId];
+  if(Object.hasOwn(symbols.classes,c)) return {name:modelLabels[modelId][0], supplemental:true,
+    count:symbols.samplesPerClass, preview:symbols.previews[c]};
   const fallback=!Object.hasOwn(model.classes,c);
   const source=fallback?handwriting:model;
   return {name:fallback?'Original':modelLabels[modelId][0], fallback,
@@ -30,17 +33,14 @@ let compression=0;
 function engineFor(id) {
   if(engines.get(id)?.compression!==compression) {
     const source=models[id];
-    const classes={...handwriting.classes,...source.classes};
-    if(id==='az') for(const c of Object.keys(classes)) if(/[a-z]/.test(c)) delete classes[c];
-    engines.set(id,createEngine({...source,classes},compression));
+    engines.set(id,rendererEngine(id,{...source,classes:{...handwriting.classes,...source.classes},
+      symbols:symbolModels[id].classes},compression));
   }
   return engines.get(id);
 }
 let modelId='original', model=models[modelId], engine=engineFor(modelId);
-const {W,H,steps} = engine;
 const $ = id => document.getElementById(id);
 const icon = name => '<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
-const clamp = x => Math.min(1,Math.max(0,x));
 const carbon='#121212', accent='#c73421';
 let ink, background, style='Grain', mode='text', timer, shuffleTimer, pending, lastSeed;
 let glyphs = new Map(), visible=[], selected=0;
@@ -48,149 +48,26 @@ const alphabet = 'ABCDEFGHIJKLM\nNOPQRSTUVWXYZ\nabcdefghijklm\nnopqrstuvwxyz\n01
 const sample = $('copy').defaultValue;
 const params = ['compression','early','variation','weight','spacing','step'];
 const seed = () => Number($('seed').value);
-const rgb = hex => [1,3,5].map(k=>parseInt(hex.slice(k,k+2),16));
-
 function timing(c,index,frameSeed=seed()) {
   const end=engine.stopStep(c,index,frameSeed,+$('early').value);
   return {end,step:Math.min(end,+$('step').value)};
 }
 
-function getGlyph(c,index) {
-  const id=index+'|'+c;
-  if(!glyphs.has(id)) glyphs.set(id,{frames:engine.generate(c,index,seed()),index});
-  return glyphs.get(id);
-}
-
-function coefficients(g,step,variation) {
-  const x = g.frames[step], t=step/steps;
-  // Interpolate about the learned class mean. Cache the full trajectory once per seed.
-  if(variation===1) return x;
-  const mean = g.frames.mean;
-  return Float32Array.from(x,(v,i)=>v+(v-t*mean[i])*(variation-1)*t);
-}
-
-function inkField(field,weight) {
-  const at=(x,y)=>x<0||x>=W||y<0||y>=H?0:field[y*W+x];
-  function density(x,y) {
-    const i=Math.floor(x), j=Math.floor(y), u=x-i,v=y-j;
-    return (at(i,j)*(1-u)+at(i+1,j)*u)*(1-v)+(at(i,j+1)*(1-u)+at(i+1,j+1)*u)*v;
-  }
-  const threshold=.39-(weight-50)*.0053;
-  return (x,y)=>density(x-.5,y-.5)-threshold;
-}
-
-// Texture is applied to the generated density, never to a typeset font.
-function stamp(field, kind, color, weight, salt, detail) {
-  const tile=document.createElement('canvas');
-  const units=kind==='Pixel'?1:detail;
-  const w=tile.width=W*units, h=tile.height=H*units;
-  const ctx=tile.getContext('2d'), [r,g,b]=rgb(color);
-  const image=ctx.createImageData(w,h), data=image.data;
-  const random=engine.random(salt);
-  const sample=inkField(field,weight);
-  for(let y=0,p=0;y<h;y++) for(let x=0;x<w;x++,p+=4) {
-    const u=(x+.5)/units-.5,v=(y+.5)/units-.5;
-    let a;
-    if(kind==='Dots') {
-      const pitch=.88, cx=Math.round(u/pitch)*pitch,cy=Math.round(v/pitch)*pitch;
-      const radius=.56*Math.sqrt(clamp((sample(cx+.5,cy+.5)+.24)*1.45));
-      a=radius===0?0:clamp((radius-Math.hypot(u-cx,v-cy))*units+.5);
-    } else {
-      const value=sample(u+.5,v+.5);
-      if(kind==='Grain') {
-        const d=clamp((value+.28)*1.6);
-        const chance=d*d*(3-2*d);
-        const point=random(), opacity=.81+.19*random();
-        a=chance>point?opacity:0;
-      } else if(kind==='Pixel') a=value>0?1:0;
-      else a=clamp(value*units*3+.5);
-    }
-    data[p]=r;data[p+1]=g;data[p+2]=b;data[p+3]=255*a;
-  }
-  ctx.putImageData(image,0,0);
-  return tile;
-}
-
-const normalize = s => s.replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/\t/g,' ');
-function typedText() {
-  const text=normalize($('copy').value);
-  return modelId==='az'?text.replace(/[a-z]/g,c=>c.toUpperCase()):text;
-}
-function layout(width,height) {
+function getGlyph(c,index) { return cachedGlyph(glyphs,engine,c,index,seed()) }
+function typedText() { return prepareText($('copy').value,modelId) }
+function layoutOptions() {
   const set=modelId==='az'?alphabet.split('\n').filter(line=>!/[a-z]/.test(line)).join('\n'):alphabet;
   const text=mode==='set'?set:typedText();
-  const space=Number($('spacing').value)*.22;
-  const advance = c => (mode==='set'?23:c===' '?12:"il.,:;!'".includes(c)?11:'ftjr()'.includes(c)?16:'MWw@m'.includes(c)?24:21.7)+space;
-  let index=0;
-  const lines=text.split('\n').map(line=>Array.from(line,c=>{
-    const item={c,advance:advance(c),index:index++};
-    return item;
-  }));
-  function wrap(limit) {
-    const keepWords=$('keepWords').checked;
-    const rows=[];
-    for(const line of lines) {
-      let row=[], length=0, gap=-1;
-      for(const item of line) {
-        if(item.c===' ') gap=row.length;
-        // Let an oversized word widen the row. The shared scale below fits it to the canvas.
-        if(length+item.advance>limit && row.length && (gap>0 || !keepWords)) {
-          if(gap>0) {
-            rows.push(row.slice(0,gap));
-            row=row.slice(gap+1);
-          } else {rows.push(row);row=[]}
-          length=row.reduce((n,a)=>n+a.advance,0);
-          gap=-1;
-          if(item.c===' ') continue;
-        }
-        row.push(item);
-        length+=item.advance;
-      }
-      rows.push(row);
-    }
-    return rows;
-  }
-  const rowHeight=mode==='set'?31:29;
-  const measure=row=>row.reduce((n,a)=>n+a.advance,0);
-  const total=lines.reduce((n,row)=>n+measure(row),0);
-  const limit=mode==='set'?Infinity:Math.max(170,Math.sqrt(total*rowHeight*width/height)*1.21);
-  const rows=wrap(limit);
-  const scale=Math.min(width*.91/(Math.max(...rows.map(measure))+4), height*.90/(rows.length*rowHeight));
-  const result=[];
-  rows.forEach((row,j)=>{
-    let x=(width-measure(row)*scale)/2;
-    const desc=row.some(a=>'gjpqy'.includes(a.c));
-    const y=height/2+(j-(rows.length-1)/2)*rowHeight*scale-(desc?15.6:13.6)*scale;
-    for(const {c,index,advance} of row) {
-      if(engine.has(c)) result.push({c,index,x:x+(advance-W)*scale/2,y,w:W*scale,h:H*scale});
-      x+=advance*scale;
-    }
-  });
-  return result;
+  return {engine,text,mode,spacing:+$('spacing').value,keepWords:$('keepWords').checked};
 }
-
-function render(canvas, width, height, paper=false, frameSeed=seed()) {
-  canvas.width=width;canvas.height=height;
-  const ctx=canvas.getContext('2d');
-  ctx.imageSmoothingEnabled=style!=='Pixel';
-  ctx.imageSmoothingQuality='high';
-  if(paper) {ctx.fillStyle=background;ctx.fillRect(0,0,width,height)}
+function render(canvas,width,height,paper=false,frameSeed=seed()) {
   if(lastSeed!==seed()||glyphs.size>340) {glyphs.clear();lastSeed=seed()}
-  const items=layout(width,height);
+  const items=drawText(canvas,width,height,{
+    ...layoutOptions(),seed:frameSeed,style,ink,background:paper?background:null,
+    step:+$('step').value,early:+$('early').value,variation:+$('variation').value/50,
+    weight:+$('weight').value
+  },frameSeed===seed()?glyphs:undefined);
   if(canvas===$('art')) visible=items;
-  const variation=Number($('variation').value)/50;
-  for (const {c,index,x,y,w,h} of items) {
-    const g=frameSeed===seed()?getGlyph(c,index):{frames:engine.generate(c,index,frameSeed)};
-    const {step}=timing(c,index,frameSeed);
-    const detail=style==='Grain'?13:Math.max(5,Math.min(36,Math.ceil(w/W)));
-    const key=[step,variation,ink,style,$('weight').value,detail].join(':');
-    if(key!==g.key) {
-      const field=engine.raster(coefficients(g,step,variation));
-      g.tile=stamp(field,style,ink,+$('weight').value,frameSeed^Math.imul(index+1,81239),detail);
-      g.key=key;
-    }
-    ctx.drawImage(g.tile,x,y,w,h);
-  }
   return items.length;
 }
 function draw() {
@@ -270,7 +147,7 @@ function markStyles() {
     button.setAttribute('aria-pressed',active);
     const canvas=button.firstChild;
     const f=engine.raster(getGlyph('A',1).frames[steps]);
-    const src=stamp(f,button.textContent,active?'#ffffff':carbon,48,13,7);
+    const src=stamp(engine,f,button.textContent,active?'#ffffff':carbon,48,13,7);
     const ctx=canvas.getContext('2d');
     ctx.clearRect(0,0,canvas.width,canvas.height);
     ctx.imageSmoothingEnabled=button.textContent!=='Pixel';
@@ -341,7 +218,7 @@ function specimen(id) {
   [...letters].forEach((c,i)=>{
     const g={frames:renderer.generate(c,i,seed())};
     const field=renderer.raster(coefficients(g,steps,+$('variation').value/50));
-    const tile=stamp(field,style,carbon,+$('weight').value,seed()^Math.imul(i+1,81239),style==='Grain'?13:units);
+    const tile=stamp(engine,field,style,carbon,+$('weight').value,seed()^Math.imul(i+1,81239),style==='Grain'?13:units);
     ctx.drawImage(tile,(i*22-1)*units,0,W*units,H*units);
   });
   return canvas;
@@ -441,7 +318,7 @@ $('about').onclick=()=>{
     ' bytes for coefficients and '+(4*(2*rank+1))+' bytes for scales and variances, totaling '+
     bytesPerCharacter+' bytes per character. This excludes shared code, training previews and working memory.';
   const frames=getGlyph('A',0).frames;
-  $('example').replaceChildren(...[0,6,12,16,20,24].map(i=>stamp(engine.raster(frames[i]),'Grain',accent,50,37,8)));
+  $('example').replaceChildren(...[0,6,12,16,20,24].map(i=>stamp(engine,engine.raster(frames[i]),'Grain',accent,50,37,8)));
   $('trainingTitle').textContent=modelLabels[modelId][0]+' training data';
   const total=model.counts?Object.values(model.counts).reduce((a,b)=>a+b,0):31872;
   const base='Training used '+total.toLocaleString('en-US')+' images at 24 × 32 pixels. ';
@@ -458,7 +335,7 @@ function showGuess(){
   const {c,index}=visible[selected];
   const step=Number($('phase').value);
   const x=coefficients(getGlyph(c,index),step,+$('variation').value/50);
-  const src=stamp(engine.raster(x),style,ink,+$('weight').value,seed()^Math.imul(index+1,81239),style==='Grain'?13:15);
+  const src=stamp(engine,engine.raster(x),style,ink,+$('weight').value,seed()^Math.imul(index+1,81239),style==='Grain'?13:15);
   const ctx=$('isolated').getContext('2d');
   ctx.clearRect(0,0,360,480);
   ctx.imageSmoothingEnabled=style!=='Pixel';
@@ -474,7 +351,7 @@ function showGuess(){
     $('guesses').textContent='All characters are equally likely.';
     return;
   }
-  for(const {key,p} of engine.guesses(x,step)){
+  for(const {key,p} of engine.guesses(x,step,c)){
     const row=document.createElement('div');
     const bar=document.createElement('div'), label=document.createElement('span');
     bar.style.setProperty('--prob',p*100+'%');
@@ -495,7 +372,8 @@ function selectGlyph(which){
   $('training').alt='Six training examples for '+c;
   $('trainingCount').textContent=info.name+' · 6 of '+info.count;
   const labels=model.previewFonts?.[c];
-  $('sampleSources').textContent=info.fallback?'This character uses Original because the dataset lacks it.':
+  $('sampleSources').textContent=info.supplemental?'Original strokes drawn for this model. Predictions compare the extra symbols.':
+    info.fallback?'This character uses Original because the dataset lacks it.':
     labels&&['mixed','uci'].includes(modelId)?'Left to right · '+labels.join(', '):'';
   showGuess();
 }
@@ -550,7 +428,7 @@ function updatePeek(){
   $('peekStep').textContent='Step '+step+' / '+steps;
   const info=trainingInfo(c);
   $('peekTraining').textContent=info.name+' · '+info.count+' samples';
-  const best=engine.guesses(coefficients(g,step,variation),step)[0];
+  const best=engine.guesses(coefficients(g,step,variation),step,c)[0];
   $('peekGuess').textContent=step?'“'+best.key+'”  '+percent(best.p):'All classes tied';
 
   // Always include the displayed step, with later frames faded for comparison.
@@ -559,7 +437,7 @@ function updatePeek(){
   $('history').replaceChildren(...phases.map(i=>{
     const col=document.createElement('div');
     const field=engine.raster(coefficients(g,i,variation));
-    const thumbnail=stamp(field,style,ink,+$('weight').value,seed()^Math.imul(index+1,81239),style==='Grain'?13:5);
+    const thumbnail=stamp(engine,field,style,ink,+$('weight').value,seed()^Math.imul(index+1,81239),style==='Grain'?13:5);
     col.className=i===step?'shown':i>step?'future':'';
     col.append(thumbnail,String(i));
     return col;
@@ -600,7 +478,7 @@ function svgArtwork(transparent) {
     '" viewBox="0 0 '+width+' '+height+'" fill="'+ink+'">',
     '<defs><clipPath id="tile"><rect width="'+W+'" height="'+H+'"/></clipPath></defs>'];
   if(!transparent) parts.push('<rect width="100%" height="100%" fill="'+background+'"/>');
-  for(const {c,index,x,y,w} of layout(width,height)) {
+  for(const {c,index,x,y,w} of layoutText(width,height,layoutOptions())) {
     const {step}=timing(c,index);
     const field=engine.raster(coefficients(getGlyph(c,index),step,+$('variation').value/50));
     const weight=+$('weight').value, sample=inkField(field,weight);
@@ -608,7 +486,7 @@ function svgArtwork(transparent) {
     let path;
     if(style==='Solid') path=solidPath(sample,W,H);
     else if(style==='Dots') path=halftonePath(sample,W,H);
-    else path=inkRuns(stamp(field,style,ink,weight,seed()^Math.imul(index+1,81239),detail));
+    else path=inkRuns(stamp(engine,field,style,ink,weight,seed()^Math.imul(index+1,81239),detail));
     const transform='translate('+svgNumber(x)+' '+svgNumber(y)+') scale('+svgNumber(w/W)+')';
     const opacity=style==='Grain'?' fill-opacity=".905"':'';
     const id='glyph-'+index+'-u'+c.charCodeAt(0).toString(16);

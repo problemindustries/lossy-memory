@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Developers | Lossy Memory</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="docs.css">
+  <script defer src="/lossy-memory.js"></script>
+  <script defer src="demo.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="/mark.svg" width="34" height="34" alt="">Lossy Memory</a>
+    <a href="/">Open studio</a>
+  </header>
+  <main>
+    <h1>Use Lossy Memory on your site</h1>
+    <p>Draw a title, a poster or a cover in a canvas. Try your own text, then copy the HTML into your page. Everything runs in the browser.</p>
+    <canvas id="title" width="1440" height="440" role="img"></canvas>
+    <div class="controls">
+      <label>Text<input id="words" maxlength="160" value="HOUSE MUSIC" spellcheck="false"></label>
+      <label>Model<select id="model">
+        <option value="original">Original</option><option value="isgl">ISGL</option>
+        <option value="az">A–Z</option><option value="uci">UCI Fonts</option>
+        <option value="mixed">Mixed Sans</option><option value="inter">Inter</option>
+        <option value="oswald">Oswald</option><option value="nunito">Nunito</option>
+      </select></label>
+      <label>Texture<select id="texture">
+        <option value="grain">Grain</option><option value="dots">Dots</option>
+        <option value="pixel">Pixel</option><option value="solid">Solid</option>
+      </select></label>
+      <button class="dark" id="shuffle">Shuffle</button>
+    </div>
+    <p id="error" role="alert" hidden>Could not load the model. Check your connection and try again.</p>
+    <div class="row"><h2>Embed</h2><button id="copyCode" aria-live="polite">Copy HTML</button></div>
+    <pre tabindex="0"><code id="snippet"></code></pre>
+    <label class="pin"><input id="pinned" type="checkbox"> Use this exact release <span id="version"></span></label>
+    <p>The standard link follows new releases on page reload. Pin a version to keep the same shapes when you recreate a cover. Save the seed and settings too.</p>
+    <h2>Rendering a cover</h2>
+    <p>Pass a canvas or its selector to <code>LossyMemory.render()</code>. It returns a promise. Wait for it before you draw another layer or export the finished image. Set the canvas width and height in pixels for the resolution you need.</p>
+    <pre tabindex="0"><code>const canvas = await LossyMemory.render('#title', {
+  text: 'HOUSE MUSIC', color: '#121212', seed: 1842
+})
+canvas.toBlob(saveCover, 'image/png')</code></pre>
+    <p>Use your own <code>saveCover</code> function to handle the PNG. Omit <code>background</code> for a transparent layer. Each render clears the canvas, so use a separate canvas for lettering over a photo.</p>
+    <h2>Options</h2>
+    <dl>
+      <dt>text</dt><dd>Up to 160 characters. Use \n for line breaks. Unsupported characters are skipped.</dd>
+      <dt>model</dt><dd>original, isgl, az, uci, mixed, inter, oswald or nunito</dd>
+      <dt>texture</dt><dd>grain, dots, pixel or solid</dd>
+      <dt>color, background</dt><dd>Six-digit hex colors. Defaults to #eb412c on transparent.</dd>
+      <dt>seed</dt><dd>0 to 999999999. Defaults to 1842.</dd>
+      <dt>step, early</dt><dd>0 to 24. Generation step starts at 24 and random early stop at 0.</dd>
+      <dt>compression</dt><dd>0 to 100. Defaults to 0.</dd>
+      <dt>variation, weight</dt><dd>0 to 100. Both default to 50.</dd>
+      <dt>spacing</dt><dd>-20 to 40. Defaults to 0.</dd>
+      <dt>keepWords</dt><dd>Set to false to allow breaks inside words. Defaults to true.</dd>
+    </dl>
+    <p>Only the selected model downloads. You can load it ahead of time with <code>await LossyMemory.preload('mixed')</code>. The library sends no analytics, text or artwork. No API key needed.</p>
+    <footer><a href="https://github.com/problemindustries/lossy-memory#license-and-credits">Source, licenses and model credits</a><a href="https://problem-industries.com/">Problem Industries</a></footer>
+  </main>
+</body>
+</html>

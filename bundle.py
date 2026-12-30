@@ -15,7 +15,7 @@ for notice in sorted((root / 'fonts').glob('*-OFL.txt')):
     page = page.replace('</head>', '<!-- '+notice.name+'\n'+notice.read_text()+'\n-->\n</head>')
 logo = b64encode((root / 'mark.svg').read_bytes()).decode()
 page = page.replace('mark.svg', 'data:image/svg+xml;base64,'+logo)
-for name in ['model', 'sans', 'datasets', 'engine', 'formats', 'studio']:
+for name in ['model', 'sans', 'datasets', 'symbols', 'engine', 'renderer', 'formats', 'studio']:
     page = page.replace(f'<script defer src="{name}.js"></script>', '')
     page = page.replace('</body>', '<script>\n'+(root / (name+'.js')).read_text()+'</script>\n</body>')
 (root / 'Lossy Memory.html').write_text(page)
